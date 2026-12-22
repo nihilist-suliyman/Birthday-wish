@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Happy Birthday, ____ — Interactive Card</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Silkscreen:wght@400;700&family=VT323&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --cream: #f5efe0;
+      --cream-soft: #efe6d0;
+      --maroon: #6e1d2e;
+      --maroon-dark: #4e121f;
+      --ink: #3c2620;
+      --pink: #f6b6c6;
+      --pill-bg: rgba(92, 86, 82, 0.72);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 45%, #faf6ea 0%, var(--cream) 65%, #e9dec7 100%);
+      font-family: 'VT323', monospace;
+      color: var(--ink);
+    }
+
+    /* Fullscreen Canvas for Flowers & Confetti */
+    #flowerCanvas, #confettiCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    #flowerCanvas { z-index: 2; }
+    #confettiCanvas { z-index: 30; }
+
+    /* Top Floating Music Player */
+    .music-pill {
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 14px 8px 16px;
+      border-radius: 999px;
+      background: var(--pill-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: #fff;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.2px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+      cursor: pointer;
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+    .music-pill:hover { transform: translateX(-50%) scale(1.03); }
+    .eq-bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 12px;
+    }
+    .eq-bars span {
+      width: 3px;
+      background: #fff;
+      border-radius: 2px;
+      height: 4px;
+      transition: height 0.2s;
+    }
+    .music-pill.playing .eq-bars span:nth-child(1) { animation: eq 0.7s infinite ease-in-out; }
+    .music-pill.playing .eq-bars span:nth-child(2) { animation: eq 0.55s 0.15s infinite ease-in-out; }
+    .music-pill.playing .eq-bars span:nth-child(3) { animation: eq 0.8s 0.05s infinite ease-in-out; }
+    @keyframes eq {
+      0%, 100% { height: 4px; }
+      50% { height: 12px; }
+    }
+    .play-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #fff;
+      color: #444;
+      display: grid;
+      place-items: center;
+      font-size: 10px;
+      font-weight: bold;
+    }
+
+    /* Main Stage */
+    .stage {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      height: 100%;
+      display: grid;
+      place-items: center;
+    }
+
+    /* Phase 1: Envelope */
+    .envelope-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 26px;
+      cursor: pointer;
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+    .envelope-wrap.hidden {
+      opacity: 0;
+      transform: scale(0.85);
+      pointer-events: none;
+    }
+    .envelope {
+      position: relative;
+      width: 230px;
+      height: 148px;
+      filter: drop-shadow(0 16px 28px rgba(80, 50, 30, 0.18));
+      transition: transform 0.3s ease;
+    }
+    .envelope-wrap:hover .envelope {
+      transform: translateY(-6px) rotate(-1deg);
+    }
+    .env-back {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(145deg, #ead8b5, #dcc49a);
+      border: 1.5px solid #bfa276;
+      border-radius: 3px;
+    }
+    .env-letter {
+      position: absolute;
+      left: 16px;
+      right: 16px;
+      bottom: 12px;
+      height: 118px;
+      background: #fdf9ef;
+      border: 1px solid #d7c7a7;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+      padding: 16px 14px;
+      font-family: 'Caveat', cursive;
+      font-size: 17px;
+      color: #6b5344;
+      text-align: center;
+      transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 2;
+    }
+    .envelope.open .env-letter {
+      transform: translateY(-66px);
+    }
+    .env-front {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+    }
+    .env-flap {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 92px;
+      transform-origin: top center;
+      transition: transform 0.7s cubic-bezier(0.4, 0, 0.2, 1);
+      z-index: 4;
+    }
+    .envelope.open .env-flap {
+      transform: rotateX(180deg);
+      z-index: 1;
+    }
+    .tap-hint {
+      font-family: 'Caveat', cursive;
+      font-size: 26px;
+      color: #a94f47;
+      letter-spacing: 0.5px;
+      animation: pulse 2s infinite ease-in-out;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 0.7; transform: translateY(0); }
+      50% { opacity: 1; transform: translateY(-3px); }
+    }
+
+    /* Phase 2: Reveal Button on Flowers */
+    .reveal-btn {
+      position: fixed;
+      bottom: 52px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      z-index: 20;
+      background: rgba(250, 244, 230, 0.85);
+      backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(110, 29, 46, 0.25);
+      color: var(--maroon);
+      padding: 8px 26px;
+      border-radius: 999px;
+      font-family: 'Caveat', cursive;
+      font-size: 26px;
+      font-weight: 700;
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.6s ease, transform 0.6s ease, background 0.2s;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    }
+    .reveal-btn.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+      pointer-events: auto;
+    }
+    .reveal-btn:hover { background: #fff; }
+
+    /* Phase 3: Stacked Retro Dialog Windows */
+    .dialogs-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 18;
+      display: grid;
+      place-items: center;
+      pointer-events: none;
+    }
+    .retro-window {
+      position: absolute;
+      width: min(560px, 90vw);
+      background: #fcf6e8;
+      border: 4px solid var(--maroon);
+      box-shadow: 0 18px 45px rgba(52, 16, 24, 0.28);
+      opacity: 0;
+      transform: scale(0.86) translate(0, 12px);
+      transition: opacity 0.35s ease, transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+    .retro-window.active {
+      opacity: 1;
+      transform: scale(1) translate(var(--ox, 0px), var(--oy, 0px));
+      pointer-events: auto;
+    }
+    .win-bar {
+      height: 26px;
+      background: var(--maroon);
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 4px;
+      padding: 0 6px;
+    }
+    .win-ctrl {
+      width: 14px;
+      height: 14px;
+      background: #f5efe0;
+      color: var(--maroon);
+      font-size: 11px;
+      font-weight: bold;
+      display: grid;
+      place-items: center;
+      line-height: 1;
+    }
+    .win-body {
+      padding: 26px 24px 28px;
+      display: grid;
+      grid-template-columns: 150px 1fr;
+      align-items: center;
+      gap: 18px;
+    }
+    @media (max-width: 520px) {
+      .win-body { grid-template-columns: 1fr; text-align: center; justify-items: center; }
+    }
+    .win-text {
+      font-family: 'VT323', monospace;
+      font-size: 28px;
+      line-height: 1.18;
+      color: #2f1b17;
+      margin-bottom: 22px;
+      text-align: center;
+    }
+    .win-actions {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+    .retro-btn {
+      font-family: 'VT323', monospace;
+      font-size: 24px;
+      padding: 7px 38px;
+      background: #efe5cf;
+      color: #2f1b17;
+      border: 2px solid #8c7b67;
+      box-shadow: inset 2px 2px 0 #fff, inset -2px -2px 0 #c9baa1;
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.15s;
+    }
+    .retro-btn:hover { background: #fff4dd; }
+    .retro-btn:active { transform: translateY(2px); }
+    .retro-btn.tiny {
+      font-size: 16px;
+      padding: 4px 16px;
+      opacity: 0.78;
+    }
+    .retro-btn.big {
+      font-size: 28px;
+      padding: 10px 56px;
+    }
+
+    /* Phase 4: Pixel Loading Window */
+    .load-window {
+      position: fixed;
+      z-index: 22;
+      width: min(500px, 90vw);
+      background: #fcf6e8;
+      border: 4px solid var(--maroon);
+      box-shadow: 0 20px 50px rgba(52, 16, 24, 0.28);
+      opacity: 0;
+      transform: scale(0.9);
+      pointer-events: none;
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+    .load-window.active {
+      opacity: 1;
+      transform: scale(1);
+      pointer-events: auto;
+    }
+    .load-inner {
+      padding: 38px 28px 34px;
+      text-align: center;
+    }
+    .pixel-bar {
+      width: 100%;
+      height: 36px;
+      border: 3px solid #2b2220;
+      padding: 3px;
+      background: #fff;
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 3px;
+      margin-bottom: 20px;
+    }
+    .pixel-seg {
+      background: transparent;
+      transition: background 0.08s ease;
+    }
+    .pixel-seg.on { background: #26201f; }
+    .load-label {
+      font-family: 'VT323', monospace;
+      font-size: 28px;
+      letter-spacing: 2px;
+      text-decoration: underline;
+      cursor: pointer;
+      color: #2f1b17;
+    }
+
+    /* Phase 5: Pixel Art Birthday Scene */
+    .scene-window {
+      position: fixed;
+      z-index: 25;
+      width: min(920px, 94vw);
+      height: min(540px, 76vh);
+      border: 4px solid #fff;
+      box-shadow: 0 24px 60px rgba(30, 20, 40, 0.25);
+      overflow: hidden;
+      opacity: 0;
+      transform: scale(0.92);
+      pointer-events: none;
+      transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+      background: linear-gradient(180deg, #62c5ef 0%, #8cd9f6 62%, #a8e6cf 62%, #87d68d 100%);
+    }
+    .scene-window.active {
+      opacity: 1;
+      transform: scale(1);
+      pointer-events: auto;
+    }
+    .scene-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .banners {
+      position: relative;
+      z-index: 5;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 14px;
+      padding: 20px;
+    }
+    .ribbon {
+      font-family: 'Silkscreen', cursive;
+      font-size: clamp(28px, 6vw, 56px);
+      font-weight: 700;
+      padding: 8px 26px;
+      border: 4px solid #2b2220;
+      box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.22);
+      letter-spacing: 1px;
+      opacity: 0;
+      transform: translateY(30px) rotate(var(--rot, 0deg)) scale(0.8);
+      transition: all 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .scene-window.active .ribbon.r1 { opacity: 1; transform: translateX(-8%) rotate(-3deg) scale(1); transition-delay: 0.2s; }
+    .scene-window.active .ribbon.r2 { opacity: 1; transform: translateX(6%) rotate(2.5deg) scale(1); transition-delay: 0.45s; }
+    .scene-window.active .ribbon.r3 { opacity: 1; transform: translateX(-2%) rotate(-1.5deg) scale(1); transition-delay: 0.7s; }
+    .ribbon.r1 { background: #fff066; color: #ff4f8b; }
+    .ribbon.r2 { background: #c39bff; color: #fff066; text-shadow: 2px 2px 0 #2b2220; }
+    .ribbon.r3 { background: #ff9ec4; color: #38184c; }
+
+    /* Bottom Floating Buttons */
+    .more-pill {
+      position: fixed;
+      left: 18px;
+      bottom: 18px;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #fbd0db;
+      color: #6e1d2e;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      border: 1.5px solid rgba(110, 29, 46, 0.15);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.1);
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.4s ease, transform 0.2s ease;
+    }
+    .more-pill.show { opacity: 1; pointer-events: auto; }
+    .more-pill:hover { transform: translateY(-2px); }
+
+    .help-btn {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 40;
+      background: #173a2c;
+      color: #fff;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-family: system-ui, sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
+    }
+
+    @keyframes floatBalloon {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-16px); }
+    }
+    .balloon { animation: floatBalloon 4s ease-in-out infinite; }
+    .balloon.b2 { animation-delay: 1s; animation-duration: 4.8s; }
+    .balloon.b3 { animation-delay: 0.4s; animation-duration: 3.7s; }
+  </style>
+</head>
+<body>
+
+  <!-- Background Flower Burst & Foreground Confetti -->
+  <canvas id="flowerCanvas"></canvas>
+  <canvas id="confettiCanvas"></canvas>
+
+  <!-- Music Player Pill -->
+  <div class="music-pill" id="musicPill" title="Play / Pause Music">
+    <div class="eq-bars"><span></span><span></span><span></span></div>
+    <span id="songLabel">Tap here to play</span>
+    <div class="play-btn" id="playIcon">▶</div>
+  </div>
+
+  <!-- Put your audio file named song.mp3 in the same folder as this index.html -->
+  <audio id="bgAudio" loop preload="auto"></audio>
+
+  <main class="stage">
+    <!-- Step 1: Envelope -->
+    <div class="envelope-wrap" id="envelopeWrap">
+      <div class="envelope" id="envelope">
+        <div class="env-back"></div>
+        <div class="env-letter">A tiny surprise<br />just for ___ ♡</div>
+        <!-- Front pocket SVG -->
+        <svg class="env-front" viewBox="0 0 230 148" fill="none">
+          <path d="M0 0 L115 84 L230 0 L230 148 L0 148 Z" fill="#e6d3ad" stroke="#bfa276" stroke-width="1.5"/>
+          <path d="M0 148 L92 78 M230 148 L138 78" stroke="#cbb084" stroke-width="1.2"/>
+          <!-- Mini Botanical Art -->
+          <path d="M115 112 C115 88, 102 68, 92 58" stroke="#5f7c59" stroke-width="2" stroke-linecap="round"/>
+          <path d="M115 112 C115 86, 128 66, 140 55" stroke="#5f7c59" stroke-width="2" stroke-linecap="round"/>
+          <path d="M115 112 L115 50" stroke="#5f7c59" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="92" cy="56" r="6" fill="#d98a9b"/>
+          <circle cx="115" cy="48" r="7" fill="#e6a9b6"/>
+          <circle cx="140" cy="54" r="6" fill="#9ea3d6"/>
+          <circle cx="104" cy="76" r="4" fill="#f0c78b"/>
+          <circle cx="127" cy="74" r="4" fill="#d98a9b"/>
+        </svg>
+        <!-- Top Flap + Wax Seal -->
+        <svg class="env-flap" viewBox="0 0 230 92" fill="none">
+          <path d="M0 0 L230 0 L115 86 Z" fill="#eeddbb" stroke="#bfa276" stroke-width="1.5"/>
+          <circle cx="115" cy="80" r="11" fill="#8d78a6" stroke="#6c5883" stroke-width="2"/>
+          <circle cx="115" cy="80" r="6" fill="#a592bd"/>
+        </svg>
+      </div>
+      <div class="tap-hint">Tap to open</div>
+    </div>
+  </main>
+
+  <!-- Step 2: Tap to Reveal button -->
+  <button class="reveal-btn" id="revealBtn">Tap to reveal</button>
+
+  <!-- Step 3: Stacked Retro Dialogs -->
+  <div class="dialogs-layer" id="dialogsLayer">
+    <!-- Dialog 1 -->
+    <div class="retro-window" id="win1" style="--ox:0px; --oy:0px;">
+      <div class="win-bar"><span class="win-ctrl">_</span><span class="win-ctrl">□</span><span class="win-ctrl">×</span></div>
+      <div class="win-body">
+        <svg viewBox="0 0 120 120" width="135" height="135">
+          <rect x="20" y="96" width="80" height="8" fill="#5e3a32"/>
+          <rect x="26" y="74" width="68" height="22" fill="#f7e7ce" stroke="#4a2b23" stroke-width="3"/>
+          <rect x="26" y="74" width="68" height="8" fill="#e87a90"/>
+          <rect x="34" y="54" width="52" height="20" fill="#fff2dc" stroke="#4a2b23" stroke-width="3"/>
+          <rect x="34" y="54" width="52" height="7" fill="#f5a2b4"/>
+          <rect x="44" y="38" width="32" height="16" fill="#fff9ed" stroke="#4a2b23" stroke-width="3"/>
+          <rect x="57" y="20" width="6" height="18" fill="#ff758f" stroke="#4a2b23" stroke-width="2"/>
+          <path d="M60 8 Q66 15 60 20 Q54 15 60 8 Z" fill="#ffd166" stroke="#c97a00" stroke-width="1.5"/>
+          <circle cx="42" cy="85" r="3" fill="#ff4f79"/>
+          <circle cx="60" cy="85" r="3" fill="#64b5f6"/>
+          <circle cx="78" cy="85" r="3" fill="#ffd166"/>
+        </svg>
+        <div>
+          <div class="win-text" id="win1Text">___, will you make a birthday wish?</div>
+          <div class="win-actions">
+            <button class="retro-btn" id="btnYes1">Yes</button>
+            <button class="retro-btn" id="btnNo1">No</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dialog 2 -->
+    <div class="retro-window" id="win2" style="--ox:18px; --oy:18px;">
+      <div class="win-bar"><span class="win-ctrl">_</span><span class="win-ctrl">□</span><span class="win-ctrl">×</span></div>
+      <div class="win-body">
+        <svg viewBox="0 0 120 120" width="135" height="135">
+          <rect x="20" y="96" width="80" height="8" fill="#5e3a32"/>
+          <rect x="26" y="74" width="68" height="22" fill="#f7e7ce" stroke="#4a2b23" stroke-width="3"/>
+          <rect x="26" y="74" width="68" height="8" fill="#e87a90"/>
+          <rect x="34" y="54" width="52" height="20" fill="#fff2dc" stroke="#4a2b23" stroke-width="3"/>
+          <rect x="34" y="54" width="52" height="7" fill="#f5a2b4"/>
+          <rect x="44" y="38" width="32" height="16" fill="#fff9ed" stroke="#4a2b23" stroke-width="3"/>
+          <rect x="57" y="20" width="6" height="18" fill="#ff758f" stroke="#4a2b23" stroke-width="2"/>
+          <path d="M60 8 Q66 15 60 20 Q54 15 60 8 Z" fill="#ffd166" stroke="#c97a00" stroke-width="1.5"/>
+        </svg>
+        <div>
+          <div class="win-text">ERROR 404: "no" not found.<br/>Try it, please.</div>
+          <div class="win-actions">
+            <button class="retro-btn" id="btnYes2">Yes!</button>
+            <button class="retro-btn" id="btnNo2">Nope</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dialog 3 -->
+    <div class="retro-window" id="win3" style="--ox:36px; --oy:36px;">
+      <div class="win-bar"><span class="win-ctrl">_</span><span class="win-ctrl">□</span><span class="win-ctrl">×</span></div>
+      <div class="win-body">
+        <svg viewBox="0 0 120 120" width="135" height="135">
+          <rect x="20" y="96" width="80" height="8" fill="#5e3a32"/>
+          <rect x="26" y="74" width="68" height="22" fill="#f7e7ce" stroke="#4a2b23" stroke-width="3"/>
+          <rect x="26" y="74" width="68" height="8" fill="#e87a90"/>
+          <rect x="34" y="54" width="52" height="20" fill="#fff2dc" stroke="#4a2b23" stroke-width="3"/>
+          <rect x="34" y="54" width="52" height="7" fill="#f5a2b4"/>
+          <rect x="44" y="38" width="32" height="16" fill="#fff9ed" stroke="#4a2b23" stroke-width="3"/>
+          <rect x="57" y="20" width="6" height="18" fill="#ff758f" stroke="#4a2b23" stroke-width="2"/>
+          <path d="M60 8 Q66 15 60 20 Q54 15 60 8 Z" fill="#ffd166" stroke="#c97a00" stroke-width="1.5"/>
+        </svg>
+        <div>
+          <div class="win-text">Are you really sure?<br/>Just one tiny wish.</div>
+          <div class="win-actions">
+            <button class="retro-btn big" id="btnOk3">Ok</button>
+            <button class="retro-btn tiny" id="btnDodge">no</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 4: Pixel Loading Bar -->
+  <div class="load-window" id="loadWindow">
+    <div class="win-bar"><span class="win-ctrl">_</span><span class="win-ctrl">□</span><span class="win-ctrl">×</span></div>
+    <div class="load-inner">
+      <div class="pixel-bar" id="pixelBar"></div>
+      <div class="load-label" id="tapLoadBtn">TAP TO LOAD</div>
+    </div>
+  </div>
+
+  <!-- Step 5: Final Pixel Landscape Reveal -->
+  <section class="scene-window" id="sceneWindow">
+    <svg class="scene-svg" viewBox="0 0 920 540" preserveAspectRatio="xMidYMid slice">
+      <!-- Clouds -->
+      <g fill="#ffffff" opacity="0.9">
+        <path d="M80 90 h70 v-18 h24 v-18 h46 v18 h22 v18 h32 v22 h-194 z"/>
+        <path d="M560 72 h60 v-16 h22 v-14 h42 v14 h20 v16 h28 v20 h-172 z"/>
+        <path d="M320 124 h48 v-14 h18 v-10 h34 v10 h16 v14 h22 v16 h-138 z"/>
+      </g>
+      <!-- Purple Pine Trees -->
+      <g fill="#9e62a8">
+        <polygon points="840,90 730,360 950,360"/>
+        <rect x="826" y="360" width="28" height="44" fill="#6b4238"/>
+        <polygon points="690,145 605,360 775,360" fill="#b47cc0"/>
+        <rect x="678" y="360" width="24" height="36" fill="#6b4238"/>
+      </g>
+      <!-- Green Striped Pine Trees -->
+      <g>
+        <polygon points="105,80 15,355 195,355" fill="#2d9e49"/>
+        <rect x="92" y="355" width="26" height="48" fill="#6b4238"/>
+        <polygon points="225,135 150,360 300,360" fill="#39b859"/>
+        <rect x="214" y="360" width="22" height="40" fill="#6b4238"/>
+        <polygon points="615,215 560,365 670,365" fill="#2d9e49"/>
+        <rect x="606" y="365" width="18" height="30" fill="#6b4238"/>
+      </g>
+      <!-- Floating Balloons -->
+      <g class="balloon">
+        <line x1="160" y1="210" x2="155" y2="305" stroke="#555" stroke-width="2"/>
+        <ellipse cx="160" cy="186" rx="22" ry="27" fill="#ff7eb6" stroke="#3c2620" stroke-width="2.5"/>
+      </g>
+      <g class="balloon b2">
+        <line x1="740" y1="185" x2="746" y2="275" stroke="#555" stroke-width="2"/>
+        <ellipse cx="740" cy="162" rx="20" ry="25" fill="#b388ff" stroke="#3c2620" stroke-width="2.5"/>
+      </g>
+      <g class="balloon b3">
+        <line x1="485" y1="150" x2="492" y2="235" stroke="#555" stroke-width="2"/>
+        <ellipse cx="485" cy="128" rx="18" ry="22" fill="#ffe066" stroke="#3c2620" stroke-width="2.5"/>
+      </g>
+    </svg>
+
+    <div class="banners">
+      <div class="ribbon r1">happy</div>
+      <div class="ribbon r2">birthday,</div>
+      <div class="ribbon r3" id="finalNameBanner">____!</div>
+    </div>
+  </section>
+
+  <!-- Bottom Floating Controls -->
+  <button class="more-pill" id="replayBtn">♥ Replay card</button>
+  <button class="help-btn" id="helpBtn">Help</button>
+
+  <script>
+    // ====== CUSTOMIZE HERE ======
+    const CONFIG = {
+      name: "____",
+      songTitle: "Until I Found You",
+      audioUrl: "song.mp3" // Put song.mp3 in the same folder as index.html
+    };
+
+    document.getElementById("win1Text").textContent = `${CONFIG.name}, will you make a birthday wish?`;
+    document.getElementById("finalNameBanner").textContent = `${CONFIG.name}!`;
+
+    // ====== MUSIC PLAYER (uses song.mp3, with Web Audio chime fallback) ======
+    const musicPill = document.getElementById("musicPill");
+    const songLabel = document.getElementById("songLabel");
+    const playIcon = document.getElementById("playIcon");
+    const bgAudio = document.getElementById("bgAudio");
+    let isPlaying = false;
+    let audioCtx = null;
+    let melodyTimer = null;
+
+    if (CONFIG.audioUrl) bgAudio.src = CONFIG.audioUrl;
+
+    function playSoftChime() {
+      const notes = [261.63, 329.63, 392.00, 523.25, 440.00, 392.00, 329.63, 293.66];
+      let idx = 0;
+      melodyTimer = setInterval(() => {
+        if (!isPlaying || !audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = notes[idx % notes.length];
+        gain.gain.setValueAtTime(0.05, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.9);
+        osc.connect(gain).connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.95);
+        idx++;
+      }, 650);
+    }
+
+    function startFallbackChime() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      if (!melodyTimer) playSoftChime();
+    }
+
+    function toggleMusic(forcePlay = false) {
+      if (forcePlay && isPlaying) return;
+      isPlaying = forcePlay ? true : !isPlaying;
+
+      if (isPlaying) {
+        musicPill.classList.add("playing");
+        songLabel.textContent = CONFIG.songTitle;
+        playIcon.textContent = "❚❚";
+        if (CONFIG.audioUrl) {
+          bgAudio.play().catch(() => {
+            startFallbackChime();
+          });
+        } else {
+          startFallbackChime();
+        }
+      } else {
+        musicPill.classList.remove("playing");
+        playIcon.textContent = "▶";
+        if (CONFIG.audioUrl) bgAudio.pause();
+      }
+    }
+    musicPill.addEventListener("click", () => toggleMusic(false));
+
+    // ====== CANVAS SETUP ======
+    const fCanvas = document.getElementById("flowerCanvas");
+    const fCtx = fCanvas.getContext("2d");
+    const cCanvas = document.getElementById("confettiCanvas");
+    const cCtx = cCanvas.getContext("2d");
+
+    function resizeCanvases() {
+      fCanvas.width = cCanvas.width = window.innerWidth;
+      fCanvas.height = cCanvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resizeCanvases);
+    resizeCanvases();
+
+    // ====== WATERCOLOR FLOWER BURST ======
+    const flowerPalettes = [
+      ["#f28c8c", "#f9c6c6", "#c84f5d"],
+      ["#f6b868", "#fce0a6", "#d97b29"],
+      ["#9aa3d9", "#d6dcf7", "#616ca8"],
+      ["#f3a6b8", "#fde2e9", "#d46a84"],
+      ["#f5d27a", "#fff2c2", "#d19b2e"],
+      ["#e68a6e", "#f9d2c4", "#b5523b"]
+    ];
+    let flowers = [];
+    let flowerFade = 1;
+    let targetFade = 1;
+
+    function spawnFlowers() {
+      flowers = [];
+      flowerFade = 1;
+      targetFade = 1;
+      const cx = window.innerWidth / 2;
+      const cy = window.innerHeight / 2;
+      const total = 115;
+
+      for (let i = 0; i < total; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const maxDist = Math.hypot(cx, cy) * 1.05;
+        const dist = (i / total) * maxDist * (0.4 + Math.random() * 0.75);
+        flowers.push({
+          x: cx + Math.cos(angle) * dist,
+          y: cy + Math.sin(angle) * dist,
+          size: 0,
+          targetSize: 48 + Math.random() * 88,
+          petals: 5 + Math.floor(Math.random() * 5),
+          rot: Math.random() * Math.PI * 2,
+          delay: i * 16,
+          pal: flowerPalettes[Math.floor(Math.random() * flowerPalettes.length)],
+          alpha: 0.75 + Math.random() * 0.25
+        });
+      }
+      startTime = performance.now();
+    }
+
+    let startTime = 0;
+    function drawFlower(f) {
+      fCtx.save();
+      fCtx.translate(f.x, f.y);
+      fCtx.rotate(f.rot);
+      fCtx.globalAlpha = f.alpha * flowerFade;
+
+      for (let p = 0; p < f.petals; p++) {
+        fCtx.save();
+        fCtx.rotate((p * Math.PI * 2) / f.petals);
+        const grad = fCtx.createRadialGradient(0, -f.size * 0.45, 2, 0, -f.size * 0.3, f.size * 0.65);
+        grad.addColorStop(0, f.pal[1]);
+        grad.addColorStop(0.65, f.pal[0]);
+        grad.addColorStop(1, f.pal[2]);
+        fCtx.fillStyle = grad;
+        fCtx.beginPath();
+        fCtx.ellipse(0, -f.size * 0.42, f.size * 0.28, f.size * 0.48, 0, 0, Math.PI * 2);
+        fCtx.fill();
+        fCtx.restore();
+      }
+      fCtx.fillStyle = "#f9d66b";
+      fCtx.beginPath();
+      fCtx.arc(0, 0, f.size * 0.17, 0, Math.PI * 2);
+      fCtx.fill();
+      fCtx.restore();
+    }
+
+    // ====== CONFETTI SYSTEM ======
+    let confetti = [];
+    function burstConfetti(x, y, count = 65) {
+      const colors = ["#ff6b8b", "#ffd166", "#8be0b4", "#a58bff", "#ffffff", "#62c5ef"];
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 3 + Math.random() * 8;
+        confetti.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 3.5,
+          size: 5 + Math.random() * 6,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          life: 1
+        });
+      }
+    }
+
+    function animate(now) {
+      fCtx.clearRect(0, 0, fCanvas.width, fCanvas.height);
+      flowerFade += (targetFade - flowerFade) * 0.05;
+      flowers.forEach(f => {
+        if (now - startTime > f.delay) {
+          f.size += (f.targetSize - f.size) * 0.09;
+          drawFlower(f);
+        }
+      });
+
+      cCtx.clearRect(0, 0, cCanvas.width, cCanvas.height);
+      confetti = confetti.filter(p => p.life > 0.02);
+      confetti.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.22;
+        p.life -= 0.015;
+        cCtx.globalAlpha = p.life;
+        cCtx.fillStyle = p.color;
+        cCtx.fillRect(p.x, p.y, p.size, p.size);
+      });
+
+      requestAnimationFrame(animate);
+    }
+    requestAnimationFrame(animate);
+
+    // ====== INTERACTION FLOW ======
+    const envelopeWrap = document.getElementById("envelopeWrap");
+    const envelope = document.getElementById("envelope");
+    const revealBtn = document.getElementById("revealBtn");
+    const win1 = document.getElementById("win1");
+    const win2 = document.getElementById("win2");
+    const win3 = document.getElementById("win3");
+    const loadWindow = document.getElementById("loadWindow");
+    const pixelBar = document.getElementById("pixelBar");
+    const tapLoadBtn = document.getElementById("tapLoadBtn");
+    const sceneWindow = document.getElementById("sceneWindow");
+    const replayBtn = document.getElementById("replayBtn");
+
+    for (let i = 0; i < 12; i++) {
+      const seg = document.createElement("div");
+      seg.className = "pixel-seg";
+      pixelBar.appendChild(seg);
+    }
+
+    // Step 1 -> 2: Open Envelope
+    envelopeWrap.addEventListener("click", () => {
+      toggleMusic(true);
+      envelope.classList.add("open");
+      setTimeout(() => {
+        envelopeWrap.classList.add("hidden");
+        spawnFlowers();
+      }, 650);
+      setTimeout(() => {
+        revealBtn.classList.add("show");
+      }, 2500);
+    });
+
+    // Step 2 -> 3: Reveal Dialogs
+    revealBtn.addEventListener("click", () => {
+      revealBtn.classList.remove("show");
+      targetFade = 0.28;
+      win1.classList.add("active");
+    });
+
+    function goToLoading() {
+      burstConfetti(window.innerWidth / 2, window.innerHeight / 2, 70);
+      win1.classList.remove("active");
+      win2.classList.remove("active");
+      win3.classList.remove("active");
+      setTimeout(() => {
+        targetFade = 0;
+        loadWindow.classList.add("active");
+      }, 400);
+    }
+
+    document.getElementById("btnNo1").addEventListener("click", () => win2.classList.add("active"));
+    document.getElementById("btnNo2").addEventListener("click", () => win3.classList.add("active"));
+    document.getElementById("btnYes1").addEventListener("click", goToLoading);
+    document.getElementById("btnYes2").addEventListener("click", goToLoading);
+    document.getElementById("btnOk3").addEventListener("click", goToLoading);
+
+    // Dodge button on 3rd popup
+    const btnDodge = document.getElementById("btnDodge");
+    btnDodge.addEventListener("mouseenter", () => {
+      btnDodge.style.transform = `translate(${(Math.random() - 0.5) * 80}px, ${(Math.random() - 0.5) * 40}px)`;
+    });
+
+    // Step 4 -> 5: Loading Bar to Pixel Scene
+    let loadingStarted = false;
+    function startLoading() {
+      if (loadingStarted) return;
+      loadingStarted = true;
+      tapLoadBtn.textContent = "LOADING...";
+      const segs = Array.from(document.querySelectorAll(".pixel-seg"));
+      segs.forEach((seg, i) => {
+        setTimeout(() => {
+          seg.classList.add("on");
+          if (i === segs.length - 1) {
+            setTimeout(() => {
+              loadWindow.classList.remove("active");
+              sceneWindow.classList.add("active");
+              replayBtn.classList.add("show");
+              burstConfetti(window.innerWidth * 0.25, window.innerHeight * 0.3, 55);
+              burstConfetti(window.innerWidth * 0.75, window.innerHeight * 0.3, 55);
+            }, 350);
+          }
+        }, i * 110);
+      });
+    }
+    loadWindow.addEventListener("click", startLoading);
+
+    // Replay
+    replayBtn.addEventListener("click", () => {
+      sceneWindow.classList.remove("active");
+      replayBtn.classList.remove("show");
+      loadingStarted = false;
+      tapLoadBtn.textContent = "TAP TO LOAD";
+      document.querySelectorAll(".pixel-seg").forEach(s => s.classList.remove("on"));
+      flowers = [];
+      envelope.classList.remove("open");
+      envelopeWrap.classList.remove("hidden");
+    });
+
+    // Help button
+    document.getElementById("helpBtn").addEventListener("click", () => {
+      alert("Click the envelope to open, then tap the flowers and popups to reveal ___'s birthday surprise! Make sure song.mp3 is in the same folder as index.html.");
+    });
+  </script>
+</body>
+</html>
+
